@@ -14,6 +14,30 @@
   @media print{.no-print{display:none!important}body{background:#fff!important}.max-w-7xl{max-width:none!important}}
   input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
   input[type=number]{-moz-appearance:textfield}
+
+  /* 卡牌表格：窄螢幕唔好將個名擠到一字一行，改為橫向、緊湊嘅卡片式排版 */
+  .card-table{min-width:820px}
+  .card-name-cell{min-width:260px}
+  .card-name{word-break:normal;overflow-wrap:anywhere;line-height:1.35}
+  .card-actions{white-space:nowrap}
+  .card-actions button{white-space:nowrap}
+  @media screen and (max-width:640px){
+    .card-table{min-width:0;display:block}
+    .card-table thead{display:none}
+    .card-table tbody{display:block}
+    .card-table tr[data-row]{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px}
+    .card-table tr[data-row]>td{display:block;padding:0 !important;width:auto !important;text-align:left !important;flex:0 0 auto;min-width:0}
+    .card-table tr[data-row]>td.card-name-cell{flex:1 0 100%}
+    .card-table tr[data-row]>td.card-name-cell>div{gap:10px}
+    .card-name{font-size:13px;line-height:1.35}
+    .card-table tr[data-row]>td:nth-child(2)::before{content:'成本 ';color:#94a3b8;font-weight:400}
+    .card-table tr[data-row]>td:nth-child(4)::before{content:'淨回款 ';color:#94a3b8;font-weight:400}
+    .card-table tr[data-row]>td:nth-child(5)::before{content:'盈虧 ';color:#94a3b8;font-weight:400}
+    .card-table tr[data-row]>td.card-actions{margin-left:auto}
+    .card-table tr[data-row]>td.card-actions>div{flex-wrap:nowrap;gap:6px}
+    .card-actions button{padding-left:8px;padding-right:8px}
+    .card-table tr>td[colspan]{padding:24px 12px !important;text-align:center !important}
+  }
 </style>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800 p-4 md:p-8">
@@ -206,7 +230,7 @@
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full text-sm text-left">
+      <table class="card-table w-full text-sm text-left">
         <thead class="text-xs text-slate-400 uppercase bg-slate-50 border-b border-slate-100">
           <tr>
             <th class="p-3 pl-4">卡牌相片與名稱 / 買入日</th>
@@ -350,7 +374,7 @@
      常數
   ============================================================ */
   var BASE_MEMBERS = ['Marco', 'Olivio', 'Alden', 'Dulio', 'Jeff', 'Justin'];
-  var APP_VERSION = '2026-11-02.3';
+  var APP_VERSION = '2026-12-28.1';
   var K_STATE = 'cardpool_state_v3';
   var K_CFG   = 'cardpool_cfg_v1';
   var K_IMG   = 'cardpool_imgs_v1';
@@ -708,21 +732,21 @@
           ? '<span class="' + (num(c.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600') + '">' + (num(c.profit) >= 0 ? '+' : '') + money(c.profit) + '</span>'
           : '<span class="text-slate-300">-</span>';
         var actions = isSold
-          ? '<button data-act="dividend" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-amber-500 hover:bg-amber-600 text-white font-medium rounded transition-colors">分紅</button>' +
-            '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors" title="刪除紀錄">剷除</button>'
-          : '<button data-act="sell" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition-colors">平倉賣出</button>' +
-            '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors" title="刪除紀錄">剷除</button>';
+          ? '<button data-act="dividend" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-amber-500 hover:bg-amber-600 text-white font-medium rounded transition-colors whitespace-nowrap">分紅</button>' +
+            '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors whitespace-nowrap" title="刪除紀錄">剷除</button>'
+          : '<button data-act="sell" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition-colors whitespace-nowrap">平倉賣出</button>' +
+            '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors whitespace-nowrap" title="刪除紀錄">剷除</button>';
 
         return '<tr class="hover:bg-slate-50 transition-colors" data-row="' + esc(c.id) + '">' +
-          '<td class="p-3 pl-4"><div class="flex items-center gap-3">' + thumb +
-            '<div class="min-w-0"><div class="font-medium text-slate-900 break-words">' + esc(c.name) + '</div>' +
+          '<td class="card-name-cell p-3 pl-4"><div class="flex items-center gap-3">' + thumb +
+            '<div class="min-w-0"><div class="card-name font-medium text-slate-900">' + esc(c.name) + '</div>' +
             '<div class="text-xs text-slate-400 mt-0.5">買入日: ' + esc(c.buyDate) + ' • <span class="text-indigo-600">' + esc(c.note || '') + '</span></div></div>' +
           '</div></td>' +
-          '<td class="p-3 text-right font-medium num">' + money(c.totalCost) + '</td>' +
-          '<td class="p-3 text-center">' + statusBadge + '</td>' +
-          '<td class="p-3 text-right num text-slate-600">' + (isSold ? money(c.netReturn) : '—') + '</td>' +
-          '<td class="p-3 text-right num font-bold">' + profitHtml + '</td>' +
-          '<td class="p-3 pr-4 no-print"><div class="flex items-center justify-center gap-1.5 flex-wrap">' + actions + '</div></td>' +
+          '<td class="p-3 text-right font-medium num whitespace-nowrap">' + money(c.totalCost) + '</td>' +
+          '<td class="p-3 text-center whitespace-nowrap">' + statusBadge + '</td>' +
+          '<td class="p-3 text-right num text-slate-600 whitespace-nowrap">' + (isSold ? money(c.netReturn) : '—') + '</td>' +
+          '<td class="p-3 text-right num font-bold whitespace-nowrap">' + profitHtml + '</td>' +
+          '<td class="p-3 pr-4 no-print card-actions"><div class="flex items-center justify-center gap-1.5 flex-wrap">' + actions + '</div></td>' +
         '</tr>';
       }).join('');
     }
