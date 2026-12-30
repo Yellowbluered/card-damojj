@@ -209,6 +209,35 @@ async function main() {
     })()`);
     assert(Math.abs(divSum - 1350) < 1, `分紅合計 = ${divSum}（應等於盈虧 1350）`);
 
+    console.log('\n[6b] 修改卡牌金額');
+    await A.eval(`document.querySelector('#modal-dividend [data-close]').click()`);
+    await sleep(200);
+    await A.eval(`document.querySelector('#card-rows button[data-act="edit"]').click()`);
+    await sleep(300);
+    const editVisible = await A.eval('!document.getElementById("modal-edit").classList.contains("hidden")');
+    assert(editVisible, '撳「改金額」打開修改視窗');
+    const sellFieldsShown = await A.eval('!document.getElementById("edit-sell-fields").classList.contains("hidden")');
+    assert(sellFieldsShown, '已賣出卡牌會顯示賣出金額欄位');
+
+    await A.eval(`(function(){
+      document.getElementById('edit-cost').value = '4000';
+      document.getElementById('edit-fee').value = '100';
+      document.getElementById('edit-sell-price').value = '6200';
+      document.getElementById('edit-sell-fee').value = '200';
+      document.getElementById('form-edit').requestSubmit();
+      return true;
+    })()`);
+    await sleep(1500);
+    const costTxt = await A.eval('document.querySelector("#card-rows tr[data-row] td:nth-child(2)").textContent');
+    assert(costTxt.includes('4,100'), `總成本更新為 ¥4,100（實際 ${costTxt}）`);
+    const profitA2 = await A.eval('document.getElementById("stat-profit").textContent');
+    assert(profitA2.replace(/[^\d.]/g, '') === '1900.00', `改完盈虧重算為 +¥1,900（實際 ${profitA2}）`);
+
+    await B.activate();
+    await waitFor(B, 'document.querySelector("#card-rows tr[data-row] td:nth-child(2)").textContent', '¥ 4,100.00', '另一部機同步到新嘅卡牌金額');
+    const profitB = await B.eval('document.getElementById("stat-profit").textContent');
+    assert(profitB.replace(/[^\d.]/g, '') === '1900.00', `另一部機盈虧亦重算為 +¥1,900（實際 ${profitB}）`);
+
     console.log('\n[7] 回歸測試：確認視窗開住期間發生同步，刪除仍然一次搞掂');
     await A.activate();
     const n0 = await A.eval('document.querySelectorAll("#deposit-rows tr").length');

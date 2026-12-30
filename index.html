@@ -304,6 +304,45 @@
   </div>
 </div>
 
+<!-- 修改卡牌金額彈窗 -->
+<div id="modal-edit" class="hidden fixed inset-0 z-40 bg-slate-900/60 p-4 items-center justify-center">
+  <div class="bg-white w-full max-w-md rounded-xl shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-start">
+      <h3 class="text-lg font-bold text-slate-900">✏️ 修改卡牌金額</h3>
+      <button data-close="modal-edit" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+    </div>
+    <p id="edit-card-name" class="text-xs text-slate-500 font-medium bg-slate-50 rounded-lg p-2.5 break-words"></p>
+    <form id="form-edit" class="space-y-4">
+      <input type="hidden" id="edit-id">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">買入成交金額 (RMB)</label>
+          <input type="number" step="0.01" min="0" id="edit-cost" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">買入相關費用 (RMB)</label>
+          <input type="number" step="0.01" min="0" id="edit-fee" value="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+      </div>
+      <div id="edit-sell-fields" class="space-y-3 hidden">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">賣出成交總價 (RMB)</label>
+          <input type="number" step="0.01" min="0" id="edit-sell-price" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">賣出手續費 / 運費 (RMB)</label>
+          <input type="number" step="0.01" min="0" id="edit-sell-fee" value="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+      </div>
+      <p id="edit-preview" class="text-xs bg-slate-50 border border-slate-100 rounded-lg p-2.5 text-slate-600 leading-relaxed"></p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" data-close="modal-edit" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-lg text-sm">取消</button>
+        <button type="submit" class="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm">儲存修改</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- 分紅彈窗 -->
 <div id="modal-dividend" class="hidden fixed inset-0 z-40 bg-slate-900/60 p-4 items-center justify-center">
   <div class="bg-white w-full max-w-lg rounded-xl shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -374,7 +413,7 @@
      常數
   ============================================================ */
   var BASE_MEMBERS = ['Marco', 'Olivio', 'Alden', 'Dulio', 'Jeff', 'Justin'];
-  var APP_VERSION = '2026-12-28.1';
+  var APP_VERSION = '2026-12-31.1';
   var K_STATE = 'cardpool_state_v3';
   var K_CFG   = 'cardpool_cfg_v1';
   var K_IMG   = 'cardpool_imgs_v1';
@@ -731,10 +770,13 @@
         var profitHtml = isSold
           ? '<span class="' + (num(c.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600') + '">' + (num(c.profit) >= 0 ? '+' : '') + money(c.profit) + '</span>'
           : '<span class="text-slate-300">-</span>';
+        var editBtn = '<button data-act="edit" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded transition-colors whitespace-nowrap" title="修改卡牌金額">改金額</button>';
         var actions = isSold
           ? '<button data-act="dividend" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-amber-500 hover:bg-amber-600 text-white font-medium rounded transition-colors whitespace-nowrap">分紅</button>' +
+            editBtn +
             '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors whitespace-nowrap" title="刪除紀錄">剷除</button>'
           : '<button data-act="sell" data-id="' + esc(c.id) + '" class="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition-colors whitespace-nowrap">平倉賣出</button>' +
+            editBtn +
             '<button data-act="del-card" data-id="' + esc(c.id) + '" class="px-2 py-1 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors whitespace-nowrap" title="刪除紀錄">剷除</button>';
 
         return '<tr class="hover:bg-slate-50 transition-colors" data-row="' + esc(c.id) + '">' +
@@ -900,6 +942,75 @@
     render();
     toast('已入帳，資金池增加 ' + money(net));
     syncNow('sell');
+  }
+
+  /* ---------- 修改卡牌金額 ---------- */
+  function openEdit(id) {
+    var card = findCard(id);
+    if (!card) return;
+    var sold = card.status === 'SOLD';
+    $('edit-id').value = card.id;
+    $('edit-card-name').textContent = card.name + (sold ? '（已賣出）' : '（持有中）');
+    $('edit-cost').value = num(card.costPrice != null ? card.costPrice : (num(card.totalCost) - num(card.fee)));
+    $('edit-fee').value = num(card.fee || 0);
+    $('edit-sell-price').value = sold ? num(card.sellPrice) : '';
+    $('edit-sell-fee').value = sold ? num(card.sellFee || 0) : '0';
+    $('edit-sell-fields').classList.toggle('hidden', !sold);
+    $('edit-sell-price').required = sold;
+    updateEditPreview();
+    openModal('modal-edit');
+  }
+
+  function updateEditPreview() {
+    var card = findCard($('edit-id').value);
+    if (!card) return;
+    var cost = num($('edit-cost').value) + num($('edit-fee').value);
+    var txt = '總成本：' + money(cost);
+    if (card.status === 'SOLD') {
+      var net = num($('edit-sell-price').value) - num($('edit-sell-fee').value);
+      var profit = net - cost;
+      txt += '　｜　賣出淨回款：' + money(net) + '　｜　盈虧：' + (profit >= 0 ? '+' : '') + money(profit);
+    } else {
+      txt += '　（買入成交金額 + 相關費用）';
+    }
+    $('edit-preview').textContent = txt;
+  }
+
+  function confirmEdit(e) {
+    e.preventDefault();
+    // 確認期間可能已經同步過，一定要用 id 重新攞最新嗰筆
+    var card = findCard($('edit-id').value);
+    if (!card) { closeModal('modal-edit'); return toast('紀錄已經唔存在', 'error'); }
+
+    var costPrice = num($('edit-cost').value);
+    var fee = num($('edit-fee').value);
+    if (costPrice < 0 || fee < 0) return toast('金額唔可以係負數', 'error');
+    if (costPrice <= 0 && fee <= 0) return toast('買入金額要大於 0', 'error');
+
+    var sold = card.status === 'SOLD';
+    var sp = num($('edit-sell-price').value);
+    var sf = num($('edit-sell-fee').value);
+    if (sold) {
+      if (sp <= 0) return toast('賣出成交總價要大於 0', 'error');
+      if (sf < 0) return toast('費用唔可以係負數', 'error');
+    }
+
+    card.costPrice = costPrice;
+    card.fee = fee;
+    card.totalCost = costPrice + fee;
+    if (sold) {
+      card.sellPrice = sp;
+      card.sellFee = sf;
+      card.netReturn = sp - sf;
+      card.profit = card.netReturn - card.totalCost;
+    }
+    card.updatedAt = Date.now();
+
+    closeModal('modal-edit');
+    persist();
+    render();
+    toast('已更新「' + card.name + '」金額');
+    syncNow('edit-card');
   }
 
   function openDividend(id) {
@@ -1146,6 +1257,10 @@
     $('form-deposit').addEventListener('submit', addDeposit);
     $('form-card').addEventListener('submit', addCard);
     $('form-sell').addEventListener('submit', confirmSell);
+    $('form-edit').addEventListener('submit', confirmEdit);
+    ['edit-cost', 'edit-fee', 'edit-sell-price', 'edit-sell-fee'].forEach(function (id) {
+      $(id).addEventListener('input', updateEditPreview);
+    });
     $('buy-image').addEventListener('change', handleImagePick);
 
     $('btn-sync').addEventListener('click', function () {
@@ -1206,6 +1321,7 @@
       var act = btn.getAttribute('data-act');
       var id = btn.getAttribute('data-id');
       if (act === 'sell') openSell(id);
+      else if (act === 'edit') openEdit(id);
       else if (act === 'del-card') deleteCard(id);
       else if (act === 'del-dep') deleteDeposit(id);
       else if (act === 'dividend') openDividend(id);
